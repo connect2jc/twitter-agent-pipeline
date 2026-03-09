@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+twitter_cookies.json
+.rate-state
+.last-run
+.last-reply-time
+.daily-report.json
+queue/
+browser-profile/
+screenshots/
+config.json

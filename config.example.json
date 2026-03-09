@@ -1,0 +1,37 @@
+{
+  "twitter_handle": "elonmusk",
+  "cookies_file": "twitter_cookies.json",
+  "discord_channel": "1234567890123456789",
+  "convex_sync_script": "/path/to/convex-sync.sh",
+  "audience_hours_utc": [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3],
+  "limits": {
+    "max_replies_per_day": 10,
+    "max_likes_per_day": 20,
+    "max_retweets_per_day": 5,
+    "max_replies_per_run": 1,
+    "max_likes_per_run": 8,
+    "max_retweets_per_run": 3,
+    "min_delay_seconds": 45,
+    "max_delay_seconds": 120,
+    "reply_spacing_minutes": [30, 90]
+  },
+  "search_queries": [
+    "\"AI agent\" OR \"building AI agents\" lang:en -filter:replies",
+    "\"agentic AI\" OR \"AI automation\" lang:en -filter:replies",
+    "\"AI agent framework\" OR \"agent orchestration\" lang:en -filter:replies",
+    "\"Claude Code\" OR \"cursor AI\" OR \"coding agent\" lang:en -filter:replies",
+    "\"indie hacker\" OR \"bootstrapped startup\" lang:en -filter:replies",
+    "\"building in public\" OR \"shipped my app\" lang:en -filter:replies"
+  ],
+  "skip_authors": ["spambot123", "annoying_account"],
+  "niche_keywords": [
+    "ai agent", "agentic", "llm", "claude", "gpt", "coding agent",
+    "automation", "ai security", "prompt injection",
+    "security", "devops", "devsecops", "vulnerability",
+    "cybersecurity", "infosec",
+    "startup", "founder", "entrepreneur", "bootstrapped",
+    "indie hacker", "building in public", "shipped", "launched",
+    "saas", "side project",
+    "open source", "developer", "coding"
+  ]
+}
