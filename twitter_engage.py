@@ -788,47 +788,41 @@ async def cmd_browse():
 
 
 async def cmd_wakeup():
-    """Smart wake-up: decide what to do based on time, last run, and audience hours.
+    """Smart wake-up: decide what to do based on time since last run and daily limits.
 
-    This is the main entry point for the cron job. It figures out:
-    1. How long since the last run?
-    2. Is the target audience awake right now?
-    3. Have we hit daily limits?
-
-    Then it picks the right action:
-    - Audience awake + haven't run in 4+ hours -> full run (browse + search + reply)
-    - Audience awake + ran recently -> browse only (likes + RTs, stay active)
-    - Audience asleep + haven't run today -> browse only (build genuine activity)
-    - Audience asleep -> skip (don't waste engagement on empty hours)
-    - Already maxed out today -> skip
+    This is the main entry point for the cron job. Simple logic:
+    - Queue has pending replies -> drip-feed 1 (even if ran recently)
+    - 2h+ since last run + can reply -> full run (browse + search + queue replies)
+    - 2h+ since last run + reply limit reached -> browse only
+    - < 2h since last run -> skip (unless queue has pending)
+    - Daily limits maxed -> skip
     """
     from datetime import timezone
 
     now_utc = datetime.now(timezone.utc)
     hour_utc = now_utc.hour
-    is_audience_awake = hour_utc in AUDIENCE_HOURS_UTC
 
     rate = RateState()
 
-    # Check last run
+    # Check last run (use naive local time to avoid timezone mismatch)
     hours_since_last = 999
     last_type = "none"
     if LAST_RUN_FILE.exists():
         try:
             last = json.loads(LAST_RUN_FILE.read_text())
             last_time = datetime.fromisoformat(last["timestamp"])
-            if last_time.tzinfo is None:
-                from datetime import timezone as tz
-                last_time = last_time.replace(tzinfo=tz.utc)
-            hours_since_last = (now_utc - last_time).total_seconds() / 3600
+            hours_since_last = (datetime.now() - last_time.replace(tzinfo=None)).total_seconds() / 3600
             last_type = last.get("type", "unknown")
         except Exception:
             pass
 
-    log(f"WAKEUP: UTC={hour_utc}:00, audience_awake={is_audience_awake}, "
+    qs = get_queue_status()
+
+    log(f"WAKEUP: UTC={hour_utc}:00, "
         f"last_run={hours_since_last:.1f}h ago ({last_type}), "
         f"replies={rate.replies}/{MAX_REPLIES_PER_DAY}, "
-        f"likes={rate.likes}/{MAX_LIKES_PER_DAY}")
+        f"likes={rate.likes}/{MAX_LIKES_PER_DAY}, "
+        f"queue={qs['queued']} pending")
 
     # Already maxed out
     if not rate.can_reply() and not rate.can_like():
@@ -836,33 +830,31 @@ async def cmd_wakeup():
         print("Daily limits reached. Nothing to do.")
         return
 
-    # Decision logic
-    if hours_since_last < 2:
-        # Even when skipping a full run, try to drip-feed 1 queued reply
-        qs = get_queue_status()
-        if qs["queued"] > 0 and can_send_reply_now():
-            log("WAKEUP: Ran recently, but drip-feeding 1 queued reply")
-            client = RnetTwitterClient()
-            client.load_cookies(str(COOKIES_FILE))
-            await process_queue(client, rate)
-        else:
-            log("WAKEUP: Ran less than 2 hours ago. Skipping.")
-            print("Ran recently. Skipping.")
+    # Priority 1: Always try to drip-feed queued replies regardless of timing
+    if qs["queued"] > 0 and can_send_reply_now() and rate.can_reply():
+        log("WAKEUP: Drip-feeding 1 queued reply")
+        client = RnetTwitterClient()
+        client.load_cookies(str(COOKIES_FILE))
+        await process_queue(client, rate)
+        # If we also haven't browsed recently, do that too
+        if hours_since_last >= 2:
+            await cmd_browse()
+        return
 
-    elif hours_since_last >= 4 and rate.can_reply():
+    # Priority 2: Full run if it's been 2h+ and can still reply
+    if hours_since_last >= 2 and rate.can_reply():
         log(f"WAKEUP: Last run was {hours_since_last:.1f}h ago -> FULL RUN")
         await cmd_run()
 
+    # Priority 3: Browse only if 2h+ but reply limit reached
     elif hours_since_last >= 2:
-        # Browse + drip-feed 1 queued reply
-        log(f"WAKEUP: Last run was {hours_since_last:.1f}h ago -> BROWSE + DRIP")
+        log(f"WAKEUP: Last run was {hours_since_last:.1f}h ago -> BROWSE (reply limit reached)")
         await cmd_browse()
-        # After browsing, try to send 1 queued reply
-        qs = get_queue_status()
-        if qs["queued"] > 0 and can_send_reply_now():
-            client = RnetTwitterClient()
-            client.load_cookies(str(COOKIES_FILE))
-            await process_queue(client, rate)
+
+    # Ran recently, nothing in queue
+    elif hours_since_last < 2:
+        log("WAKEUP: Ran less than 2 hours ago, queue empty. Skipping.")
+        print("Ran recently, queue empty. Skipping.")
 
     else:
         log("WAKEUP: No action needed.")
