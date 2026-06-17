@@ -104,7 +104,7 @@ Before changing `search_queries` or queuing replies, you can use TweetClaw as a
 separate OpenClaw plugin for reviewed X/Twitter source context:
 
 ```bash
-openclaw plugins install npm:@xquik/tweetclaw@1.6.31
+openclaw plugins install npm:@xquik/tweetclaw@1.6.32
 ```
 
 Use it for a second pass over tweet search results, reply threads, user lookup,
