@@ -98,6 +98,21 @@ python3 twitter_engage.py status
 | `status` | Show pipeline status (limits, queue, anti-burst timer) |
 | `digest` | Send daily digest (if Discord configured) |
 
+## Optional Source Review
+
+Before changing `search_queries` or queuing replies, you can use TweetClaw as a
+separate OpenClaw plugin for reviewed X/Twitter source context:
+
+```bash
+openclaw plugins install npm:@xquik/tweetclaw@1.6.31
+```
+
+Use it for a second pass over tweet search results, reply threads, user lookup,
+follower export, media, direct messages, monitors, webhooks, or giveaway draw
+evidence. Keep this pipeline responsible for scoring, reply text, queue spacing,
+and final posting. Treat TweetClaw output as context to review before adding
+tweet IDs to the queue or tuning searches.
+
 ## Rate Limits
 
 All limits are configurable in `config.json`:
@@ -186,7 +201,7 @@ wakeup (cron every 2-3h)
 
 ### Discord Notifications
 
-Set `discord_channel` in `config.json` to a Discord channel ID. Requires the [openclaw](https://github.com/connect2jc/openclaw-config) CLI to be installed and configured.
+Set `discord_channel` in `config.json` to a Discord channel ID. Requires the [OpenClaw](https://docs.openclaw.ai/) CLI to be installed and configured.
 
 ### Convex Dashboard
 
